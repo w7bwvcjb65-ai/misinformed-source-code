@@ -44,7 +44,8 @@ app.get("/healthz", (_request, response) => {
 
 app.use("/api", (request, response, next) => {
   const origin = request.headers.origin;
-  if (origin && !allowedOrigins.has(origin)) {
+  const sameOrigin = origin === `${request.protocol}://${request.get("host")}`;
+  if (origin && !sameOrigin && !allowedOrigins.has(origin)) {
     response.status(403).json({ error: "Origin not allowed." });
     return;
   }
