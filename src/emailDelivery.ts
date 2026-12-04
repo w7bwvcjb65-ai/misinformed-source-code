@@ -3,7 +3,7 @@ export type SendDiplomaInput = {
   name: string;
   score: number;
   date: string;
-  diplomaHtml: string;
+  diplomaPdfBase64: string;
 };
 
 type SendDiplomaResponse = {

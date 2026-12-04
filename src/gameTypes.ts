@@ -1,10 +1,10 @@
 export type SpreadStats = {
-  receivedOriginal: number;
-  sharedOriginal: number;
-  correctionsSent: number;
-  correctedReceived: number;
-  potentialSpreadLimited: number;
-  verificationActive: boolean;
-  spreadExpanded: boolean;
-  correctionSent: boolean;
+  day: number;
+  reached: number;
+  sharing: number;
+  shareActive: boolean;
+  factChecked: boolean;
+  factCheckReach: number;
+  correctionPublished: boolean;
+  correctionReached: number;
 };

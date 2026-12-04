@@ -1,35 +1,59 @@
-import { Check, CircleAlert, ShieldCheck, Users } from "lucide-react";
 import type { SpreadStats } from "@/gameTypes";
+import { simulatedPopulation } from "@/spreadSimulation";
 
 type PropagationLabProps = {
   stats: SpreadStats;
-  initialShare: boolean;
 };
 
-const nodes = [
-  { x: "50%", y: "48%", label: "YOU", primary: true },
-  { x: "20%", y: "20%", label: "A" },
-  { x: "80%", y: "20%", label: "B" },
-  { x: "16%", y: "77%", label: "C" },
-  { x: "84%", y: "76%", label: "D" },
-  { x: "50%", y: "12%", label: "E" },
+type SquareState = "unreached" | "reached" | "fact-checked" | "corrected";
+
+const squareCount = 100;
+const peoplePerSquare = simulatedPopulation / squareCount;
+
+const squareStyles: Record<SquareState, string> = {
+  unreached: "bg-[var(--surface-soft)]",
+  reached: "bg-[var(--red)]",
+  "fact-checked": "bg-[var(--blue-bright)]",
+  corrected: "bg-[var(--green)]",
+};
+
+const legend: { state: Exclude<SquareState, "unreached">; label: string }[] = [
+  { state: "reached", label: "Saw the claim" },
+  { state: "fact-checked", label: "Saw the fact-check" },
+  { state: "corrected", label: "Received the correction" },
 ];
 
-export function PropagationLab({ stats, initialShare }: PropagationLabProps) {
-  const hasSpread = stats.sharedOriginal > 0;
-  const hasCorrection = stats.correctionSent;
+function getSquareState(index: number, stats: SpreadStats): SquareState {
+  const firstPerson = index * peoplePerSquare;
+  if (firstPerson < stats.correctionReached) return "corrected";
+  if (firstPerson < stats.factCheckReach) return "fact-checked";
+  if (firstPerson < stats.reached) return "reached";
+  return "unreached";
+}
+
+export function PropagationLab({ stats }: PropagationLabProps) {
+  const squares = Array.from({ length: squareCount }, (_, index) => getSquareState(index, stats));
 
   return (
-    <div className="propagation-lab" role="img" aria-label="Interactive simulated information propagation map">
-      <div className="lab-map-header"><span><span className="map-live-dot" />LIVE SIMULATION</span><span>ALL NUMBERS SIMULATED</span></div>
-      <svg className="lab-map-lines" viewBox="0 0 300 210" aria-hidden="true" preserveAspectRatio="none">
-        <path className={hasSpread ? "lab-path is-active" : "lab-path"} d="M150 101 L60 43 M150 101 L240 43 M150 101 L48 162 M150 101 L252 160 M150 101 L150 25" />
-        {hasCorrection && <path className="lab-correction-path" d="M150 122 L60 177 M150 122 L240 177" />}
-      </svg>
-      <div className="lab-origin"><span>{initialShare ? "Shared post" : "Stopped post"}</span></div>
-      {nodes.map((node) => <span key={node.label} className={(node.primary ? "lab-node lab-node--origin" : "lab-node") + (hasSpread && !node.primary ? " is-reached" : "") + (hasCorrection && !node.primary ? " has-correction" : "")} style={{ left: node.x, top: node.y }}>{node.primary ? <CircleAlert size={15} /> : node.label}</span>)}
-      {hasCorrection && <div className="lab-correction-key"><Check size={13} /> correction path active</div>}
-      <div className="lab-map-footer"><span><Users size={13} /> {stats.receivedOriginal} received original</span><span><ShieldCheck size={13} /> {stats.correctedReceived} received correction</span></div>
-    </div>
+    <figure className="flex flex-col gap-4 rounded-[15px] border border-[var(--line)] bg-[var(--surface)] p-5">
+      <div className="grid grid-cols-10 gap-1" aria-hidden="true">
+        {squares.map((state, index) => (
+          <span key={index} className={`aspect-square rounded-[2px] transition-colors duration-500 ${squareStyles[state]}`} />
+        ))}
+      </div>
+      <figcaption className="flex flex-col gap-3 text-sm text-[var(--muted)]">
+        <p>
+          Each square represents 10 simulated people. {stats.reached} of {simulatedPopulation} received the claim.
+        </p>
+        <ul className="flex flex-wrap gap-x-5 gap-y-2">
+          {legend.map((item) => (
+            <li key={item.state} className="flex items-center gap-2">
+              <span className={`size-3 rounded-[2px] ${squareStyles[item.state]}`} aria-hidden="true" />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+      </figcaption>
+    </figure>
   );
 }

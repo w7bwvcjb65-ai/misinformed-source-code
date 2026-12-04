@@ -13,4 +13,7 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
+  server: {
+    allowedHosts: ['sb-4nj4r7dbkvvt.vercel.run'],
+  },
 });
