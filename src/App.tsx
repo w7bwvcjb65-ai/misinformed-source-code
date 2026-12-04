@@ -276,9 +276,9 @@ function NameScreen({ value, onChange, nameError, emailValue, onEmailChange, ema
         <h1>Before we start,<br /><span>what's your name?</span></h1>
         <p>Enter your name to begin the experience.</p>
         <form onSubmit={onSubmit} className="name-form">
-          <label htmlFor="name">Your name</label>
+          <label htmlFor="name">Name <span aria-hidden="true">*</span><span className="sr-only"> (required)</span></label>
           <div className="input-wrap"><input id="name" autoFocus value={value} onChange={(event) => onChange(event.target.value)} placeholder="Your name..." autoComplete="given-name" aria-invalid={nameError ? true : undefined} aria-describedby={nameError ? "name-error" : undefined} /><span>{value.trim().length}/60</span></div>{nameError && <p id="name-error" className="form-error" role="alert">{nameError}</p>}
-          <label className="email-label" htmlFor="email">Email address <span>Optional</span></label>
+          <label className="email-label" htmlFor="email">Email <span>(Optional)</span></label>
           <div className="input-wrap"><input id="email" type="email" value={emailValue} onChange={(event) => onEmailChange(event.target.value)} placeholder="you@example.com" autoComplete="email" /></div>
           <p className="email-help">Only used to send your diploma. You can skip this and play normally.</p>
           {emailError && <p className="form-error" role="alert">{emailError}</p>}
