@@ -231,6 +231,10 @@
   color: var(--muted);
 }
 
+.email-panel strong.email-panel-title {
+  color: var(--muted);
+}
+
 .email-panel strong {
   color: var(--ink);
   font-size: 14px;
@@ -245,6 +249,10 @@
 .email-panel b {
   color: var(--ink);
   font-weight: 600;
+}
+
+.email-panel b.email-panel-address {
+  color: #0051ff;
 }
 
 .email-panel > .button {
@@ -265,6 +273,31 @@
 
 .email-panel-error {
   color: var(--red);
+}
+
+.email-panel--verify {
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 720px;
+  padding: 22px;
+}
+
+.email-panel-badge {
+  align-items: center;
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  border-radius: 999px;
+  color: var(--blue);
+  display: flex;
+  flex-shrink: 0;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.email-panel-verify {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
 }
 
 @media (max-width: 720px) {

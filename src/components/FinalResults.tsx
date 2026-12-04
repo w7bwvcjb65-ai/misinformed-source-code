@@ -182,15 +182,19 @@ function EmailPanel({ email, status, error, onSend }: { email: string; status: E
     );
   }
   return (
-    <div className={status === "error" ? "email-panel email-panel--error" : "email-panel"}>
-      <Send size={17} aria-hidden="true" />
+    <div className={status === "error" ? "email-panel email-panel--verify email-panel--error" : "email-panel email-panel--verify"}>
+      <span className="email-panel-badge" aria-hidden="true">
+        <Send size={18} />
+      </span>
       <div>
-        <strong>Send diploma by email</strong>
-        <p>Confirm you&apos;re not a robot and your diploma is sent to <b>{email}</b>. The address is used only for this delivery.</p>
+        <strong className="email-panel-title">Send diploma by email</strong>
+        <p>Confirm you&apos;re not a robot, and your diploma will be sent to <b className="email-panel-address">{email}</b>. The address is used only for this delivery.</p>
         {error && <p className="email-panel-error" role="alert">{error}</p>}
-        {status === "sending"
-          ? <p role="status">Sending your diploma...</p>
-          : <RecaptchaCheckbox key={status} onVerify={onSend} />}
+        <div className="email-panel-verify">
+          {status === "sending"
+            ? <p role="status">Sending your diploma...</p>
+            : <RecaptchaCheckbox key={status} onVerify={onSend} />}
+        </div>
       </div>
     </div>
   );
