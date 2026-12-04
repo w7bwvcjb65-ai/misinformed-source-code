@@ -14,7 +14,7 @@ type SendDiplomaResponse = {
 export async function sendDiploma(input: SendDiplomaInput): Promise<void> {
   const baseUrl = import.meta.env.VITE_SUPABASE_URL;
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (!baseUrl || !anonKey) throw new Error("Email service is unavailable.");
+  if (!baseUrl || !anonKey) throw new Error("Email is not configured yet. You can still download your diploma.");
 
   const response = await fetch(baseUrl + "/functions/v1/send-diploma", {
     method: "POST",

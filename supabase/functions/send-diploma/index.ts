@@ -124,9 +124,9 @@ Deno.serve(async (request: Request) => {
   const portValue = Deno.env.get("SMTP_PORT");
   const user = Deno.env.get("SMTP_USER");
   const password = Deno.env.get("SMTP_PASSWORD");
-  const from = Deno.env.get("SMTP_FROM");
+  const from = Deno.env.get("SMTP_FROM") ?? "MISINFORMED <info@funnyday.es.eu.org>";
   const port = Number(portValue);
-  if (!host || !portValue || !Number.isInteger(port) || port < 1 || port > 65535 || !user || !password || !from) {
+  if (!host || !portValue || !Number.isInteger(port) || port < 1 || port > 65535 || !user || !password) {
     return jsonResponse({ error: "Email service is unavailable." }, 503);
   }
 
