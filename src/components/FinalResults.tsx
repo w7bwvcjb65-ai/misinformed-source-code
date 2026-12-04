@@ -16,23 +16,10 @@ type FinalResultsProps = {
   email: string;
   emailStatus: EmailStatus;
   emailError: string;
-  deliveryEvent: string;
   diplomaStatus: DiplomaStatus;
   diplomaError: string;
   onDownloadDiploma: () => void;
   onSendEmail: () => void;
-};
-
-const deliveryLabels: Record<string, string> = {
-  queued: "Queued for delivery",
-  scheduled: "Scheduled for delivery",
-  sent: "Sent to the mail server",
-  delivered: "Delivered to the inbox",
-  delivery_delayed: "Delivery delayed, still trying",
-  bounced: "Bounced: the address could not receive it",
-  complained: "Marked as spam by the recipient",
-  failed: "Delivery failed",
-  unavailable: "Delivery status is unavailable right now",
 };
 
 function formatNumber(value: number): string {
@@ -47,7 +34,6 @@ export function FinalResults({
   email,
   emailStatus,
   emailError,
-  deliveryEvent,
   diplomaStatus,
   diplomaError,
   onDownloadDiploma,
@@ -151,7 +137,7 @@ export function FinalResults({
         </a>
       </div>
 
-      <EmailPanel email={email} status={emailStatus} error={emailError} deliveryEvent={deliveryEvent} onSend={onSendEmail} />
+      <EmailPanel email={email} status={emailStatus} error={emailError} onSend={onSendEmail} />
       {diplomaError && <p className="form-error" role="alert">{diplomaError}</p>}
       <p className="final-note"><LockKeyhole size={13} aria-hidden="true" /> Your diploma downloads as a PDF file.</p>
       <p className="credits">Made by Iago and Ryann</p>
@@ -171,15 +157,14 @@ function ResultBar({ label, value, max, tone }: { label: string; value: number; 
   );
 }
 
-function EmailPanel({ email, status, error, deliveryEvent, onSend }: { email: string; status: EmailStatus; error: string; deliveryEvent: string; onSend: () => void }) {
+function EmailPanel({ email, status, error, onSend }: { email: string; status: EmailStatus; error: string; onSend: () => void }) {
   if (status === "sent") {
-    const deliveryMessage = deliveryEvent ? deliveryLabels[deliveryEvent] ?? `Provider status: ${deliveryEvent}` : "Waiting for delivery confirmation...";
     return (
       <div className="email-panel email-panel--success" role="status">
         <Check size={17} aria-hidden="true" />
         <div>
-          <strong>Diploma request accepted.</strong>
-          <p>{deliveryMessage}. Your personal information has been cleared from this session.</p>
+          <strong>Diploma sent.</strong>
+          <p>Your mail server accepted the message. Your personal information has been cleared from this session.</p>
         </div>
       </div>
     );

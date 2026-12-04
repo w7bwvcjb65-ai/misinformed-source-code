@@ -4,10 +4,11 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import {
   DiplomaEmailError,
-  getDeliveryStatus,
+  createDiplomaMailer,
   readEmailConfig,
   sendDiplomaEmail,
   validateDiplomaRequest,
+  verifyDiplomaMailer,
 } from "./diploma-email.mjs";
 
 const serverDir = path.dirname(fileURLToPath(import.meta.url));
@@ -18,8 +19,8 @@ const defaultAllowedOrigins = "https://app.funnyday.es.eu.org,https://funnyday.e
 const allowedOrigins = new Set(
   (process.env.ALLOWED_ORIGINS || defaultAllowedOrigins).split(",").map((origin) => origin.trim()).filter(Boolean),
 );
-const emailIdPattern = /^[0-9a-f-]{36}$/i;
 const emailConfig = readEmailConfig();
+const diplomaMailer = emailConfig ? createDiplomaMailer(emailConfig) : null;
 
 if (!existsSync(path.join(distDir, "index.html"))) {
   console.error("dist/index.html is missing. Run `npm run build` before `npm start`.");
@@ -51,7 +52,7 @@ app.use("/api", (request, response, next) => {
 });
 
 app.post("/api/send-diploma", express.json({ limit: "3mb" }), async (request, response) => {
-  if (!emailConfig) {
+  if (!diplomaMailer) {
     response.status(503).json({ error: "Email is not configured yet. You can still download your diploma." });
     return;
   }
@@ -63,29 +64,10 @@ app.post("/api/send-diploma", express.json({ limit: "3mb" }), async (request, re
   }
 
   try {
-    const id = await sendDiplomaEmail(emailConfig, validation.value);
-    response.status(202).json({ ok: true, id });
+    await sendDiplomaEmail(diplomaMailer, validation.value);
+    response.json({ ok: true });
   } catch (error) {
     const publicMessage = error instanceof DiplomaEmailError ? error.publicMessage : "The diploma could not be sent. Please try again.";
-    response.status(error instanceof DiplomaEmailError ? error.status : 502).json({ error: publicMessage });
-  }
-});
-
-app.get("/api/diploma-status/:id", async (request, response) => {
-  if (!emailConfig) {
-    response.status(503).json({ error: "Email is not configured yet." });
-    return;
-  }
-  if (!emailIdPattern.test(request.params.id)) {
-    response.status(400).json({ error: "Invalid request." });
-    return;
-  }
-
-  try {
-    const lastEvent = await getDeliveryStatus(emailConfig, request.params.id);
-    response.json({ lastEvent });
-  } catch (error) {
-    const publicMessage = error instanceof DiplomaEmailError ? error.publicMessage : "Delivery status is unavailable right now.";
     response.status(error instanceof DiplomaEmailError ? error.status : 502).json({ error: publicMessage });
   }
 });
@@ -115,5 +97,6 @@ app.use((request, response, next) => {
 });
 
 app.listen(port, host, () => {
-  console.log(`MISINFORMED listening on ${host}:${port} (email ${emailConfig ? "configured" : "not configured"})`);
+  console.log(`MISINFORMED listening on ${host}:${port} (email ${diplomaMailer ? "configured" : "not configured"})`);
+  if (diplomaMailer) void verifyDiplomaMailer(diplomaMailer);
 });

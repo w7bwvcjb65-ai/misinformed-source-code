@@ -6,22 +6,20 @@ export type SendDiplomaInput = {
   diplomaPdfBase64: string;
 };
 
-type ApiBody<T> = T & { error?: string };
+type ApiBody = { ok?: boolean; error?: string };
 
 const sendEndpoint = "/api/send-diploma";
-const statusEndpoint = "/api/diploma-status";
 const genericSendError = "We couldn't send the diploma right now. You can try again or download it without email.";
-const genericStatusError = "Delivery status is unavailable right now.";
 
-async function readBody<T>(response: Response): Promise<ApiBody<T> | null> {
+async function readBody(response: Response): Promise<ApiBody | null> {
   try {
-    return (await response.json()) as ApiBody<T>;
+    return (await response.json()) as ApiBody;
   } catch {
     return null;
   }
 }
 
-export async function sendDiploma(input: SendDiplomaInput): Promise<{ id: string }> {
+export async function sendDiploma(input: SendDiplomaInput): Promise<void> {
   let response: Response;
   try {
     response = await fetch(sendEndpoint, {
@@ -33,14 +31,6 @@ export async function sendDiploma(input: SendDiplomaInput): Promise<{ id: string
     throw new Error(genericSendError);
   }
 
-  const body = await readBody<{ id?: string }>(response);
-  if (!response.ok || !body?.id) throw new Error(body?.error ?? genericSendError);
-  return { id: body.id };
-}
-
-export async function fetchDeliveryStatus(id: string): Promise<string> {
-  const response = await fetch(`${statusEndpoint}/${encodeURIComponent(id)}`);
-  const body = await readBody<{ lastEvent?: string }>(response);
-  if (!response.ok || !body?.lastEvent) throw new Error(body?.error ?? genericStatusError);
-  return body.lastEvent;
+  const body = await readBody(response);
+  if (!response.ok || body?.ok !== true) throw new Error(body?.error ?? genericSendError);
 }

@@ -21,7 +21,7 @@ import { FinalResults } from "@/components/FinalResults";
 import type { Decisions, DiplomaStatus, EmailStatus } from "@/components/FinalResults";
 import { MisinformationSimulation } from "@/components/MisinformationSimulation";
 import { createDiplomaPdf, downloadDiplomaPdf, normalizeParticipantName, toBase64 } from "@/diplomaPdf";
-import { fetchDeliveryStatus, sendDiploma } from "@/emailDelivery";
+import { sendDiploma } from "@/emailDelivery";
 import type { SendDiplomaInput } from "@/emailDelivery";
 import { metroImage, questions, scenarios } from "@/data";
 import type { SimulationResult } from "@/simulationContent";
@@ -37,9 +37,6 @@ type StageBarProps = {
 const stageNames = ["Reflect", "Challenge", "Control", "Impact"];
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const deliveryPollIntervalMs = 3000;
-const deliveryPollAttempts = 10;
-const terminalDeliveryEvents = new Set(["delivered", "bounced", "complained", "failed"]);
 
 function isValidEmail(value: string): boolean {
   return emailPattern.test(value) && value.length <= 254;
@@ -86,7 +83,6 @@ function App() {
   const [diplomaStatus, setDiplomaStatus] = useState<DiplomaStatus>("idle");
   const [diplomaError, setDiplomaError] = useState("");
   const [emailStatus, setEmailStatus] = useState<EmailStatus>("idle");
-  const [deliveryEvent, setDeliveryEvent] = useState("");
   const [questionIndex, setQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [initialScore, setInitialScore] = useState(0);
@@ -174,6 +170,7 @@ function App() {
   function completeSimulation(result: SimulationResult) {
     setSimulationResult(result);
     setStage("final");
+    void handleSendEmail();
   }
 
   async function handleDownloadDiploma() {
@@ -190,32 +187,16 @@ function App() {
     }
   }
 
-  async function trackDelivery(emailId: string) {
-    for (let attempt = 0; attempt < deliveryPollAttempts; attempt++) {
-      await new Promise((resolve) => window.setTimeout(resolve, deliveryPollIntervalMs));
-      try {
-        const lastEvent = await fetchDeliveryStatus(emailId);
-        setDeliveryEvent(lastEvent);
-        if (terminalDeliveryEvents.has(lastEvent)) return;
-      } catch {
-        setDeliveryEvent("unavailable");
-        return;
-      }
-    }
-  }
-
   async function handleSendEmail() {
     if (!email || !name || emailStatus === "sending") return;
     setEmailStatus("sending");
     setEmailError("");
-    setDeliveryEvent("");
 
-    let emailId: string;
     try {
       const date = currentDateLabel();
       const pdfBytes = await createDiplomaPdf({ name, score: initialScore, date });
       const request: SendDiplomaInput = { email, name, score: initialScore, date, diplomaPdfBase64: toBase64(pdfBytes) };
-      emailId = (await sendDiploma(request)).id;
+      await sendDiploma(request);
     } catch (error) {
       setEmailStatus("error");
       setEmailError(error instanceof Error ? error.message : "We couldn't send the diploma right now. You can try again or download it without email.");
@@ -227,7 +208,6 @@ function App() {
     setEmailDraft("");
     setName("");
     setNameDraft("");
-    await trackDelivery(emailId);
   }
 
   return (
@@ -242,7 +222,7 @@ function App() {
         {stage === "scenario" && <ScenarioScreen scenario={currentScenario} scenarioIndex={scenarioIndex} onDecision={makeDecision} />}
         {stage === "consequence" && <ConsequenceScreen name={name} scenarioIndex={scenarioIndex} shared={currentDecision === true} onContinue={continueAfterConsequence} />}
         {stage === "simulation" && <MisinformationSimulation onComplete={completeSimulation} />}
-        {stage === "final" && simulationResult && <FinalResults name={name} score={initialScore} decisions={decisions} simulation={simulationResult} email={email} emailStatus={emailStatus} emailError={emailError} deliveryEvent={deliveryEvent} diplomaStatus={diplomaStatus} diplomaError={diplomaError} onDownloadDiploma={handleDownloadDiploma} onSendEmail={handleSendEmail} />}
+        {stage === "final" && simulationResult && <FinalResults name={name} score={initialScore} decisions={decisions} simulation={simulationResult} email={email} emailStatus={emailStatus} emailError={emailError} diplomaStatus={diplomaStatus} diplomaError={diplomaError} onDownloadDiploma={handleDownloadDiploma} onSendEmail={handleSendEmail} />}
       </main>
       {stage !== "welcome" && stage !== "final" && <StageBar stage={stage} />}
       <CookieConsent />

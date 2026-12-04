@@ -1,11 +1,12 @@
 import { Buffer } from "node:buffer";
+import nodemailer from "nodemailer";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const maxPdfBytes = 2 * 1024 * 1024;
 const maxBase64Length = Math.ceil(maxPdfBytes / 3) * 4;
 const base64Pattern = /^[A-Za-z0-9+/]+={0,2}$/;
-const resendTimeoutMs = 15_000;
-const defaultResendBaseUrl = "https://api.resend.com";
+const smtpTimeoutMs = 15_000;
+const smtpSocketTimeoutMs = 30_000;
 
 export class DiplomaEmailError extends Error {
   constructor(publicMessage, { status = 502, cause } = {}) {
@@ -16,11 +17,37 @@ export class DiplomaEmailError extends Error {
 }
 
 export function readEmailConfig(env = process.env) {
-  const apiKey = env.RESEND_API_KEY?.trim();
-  const from = env.RESEND_FROM_EMAIL?.trim();
-  if (!apiKey || !from) return null;
-  const baseUrl = (env.RESEND_API_BASE_URL?.trim() || defaultResendBaseUrl).replace(/\/+$/, "");
-  return { apiKey, from, baseUrl };
+  const host = env.SMTP_HOST?.trim();
+  const portValue = env.SMTP_PORT?.trim();
+  const port = Number(portValue);
+  const user = env.SMTP_USER?.trim();
+  const password = env.SMTP_PASSWORD;
+  if (!host || !portValue || !Number.isInteger(port) || port < 1 || port > 65535 || !user || !password) return null;
+  const from = env.SMTP_FROM?.trim() || user;
+  return { host, port, user, password, from };
+}
+
+export function createDiplomaMailer(config) {
+  const transporter = nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.port === 465,
+    auth: { user: config.user, pass: config.password },
+    tls: { minVersion: "TLSv1.2" },
+    connectionTimeout: smtpTimeoutMs,
+    greetingTimeout: smtpTimeoutMs,
+    socketTimeout: smtpSocketTimeoutMs,
+  });
+  return { transporter, from: config.from };
+}
+
+export async function verifyDiplomaMailer(mailer) {
+  try {
+    await mailer.transporter.verify();
+    console.log(`[email] SMTP connection verified for ${mailer.from.replace(/<.*>/, "").trim() || "configured sender"}`);
+  } catch (error) {
+    console.error(`[email] SMTP connection check failed: ${error.code ?? error.responseCode ?? "unknown_error"}`);
+  }
 }
 
 function decodeDiplomaPdf(base64) {
@@ -108,58 +135,28 @@ body { background: #eef1fb; color: #07102c; font-family: Arial, Helvetica, sans-
 </html>`;
 }
 
-async function callResend(config, path, init = {}) {
+export async function sendDiplomaEmail(mailer, diploma) {
+  let info;
   try {
-    return await fetch(`${config.baseUrl}${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${config.apiKey}`,
-        "Content-Type": "application/json",
-        ...init.headers,
-      },
-      signal: AbortSignal.timeout(resendTimeoutMs),
-    });
-  } catch (cause) {
-    throw new DiplomaEmailError("The email service did not respond. Please try again.", { cause });
-  }
-}
-
-async function readResendPayload(response) {
-  return response.json().catch(() => ({}));
-}
-
-function logProviderFailure(action, response, payload) {
-  console.error(`[email] Resend ${action} failed with HTTP ${response.status}: ${payload?.name ?? "unknown_error"}`);
-}
-
-export async function sendDiplomaEmail(config, diploma) {
-  const response = await callResend(config, "/emails", {
-    method: "POST",
-    body: JSON.stringify({
-      from: config.from,
-      to: [diploma.email],
+    info = await mailer.transporter.sendMail({
+      from: mailer.from,
+      to: diploma.email,
       subject: "Your MISINFORMED Certificate of Completion",
       text: "Thank you for completing the MISINFORMED experience. Your diploma is attached as a PDF. Think before you share. Verify before you believe.",
       html: buildEmailHtml(diploma),
-      attachments: [{ filename: diplomaFileName(diploma.name), content: diploma.pdfBase64 }],
-    }),
-  });
-  const payload = await readResendPayload(response);
+      attachments: [{
+        filename: diplomaFileName(diploma.name),
+        content: Buffer.from(diploma.pdfBase64, "base64"),
+        contentType: "application/pdf",
+      }],
+    });
+  } catch (cause) {
+    console.error(`[email] SMTP send failed: ${cause.code ?? cause.responseCode ?? "unknown_error"}`);
+    throw new DiplomaEmailError("The diploma could not be sent. Please try again.", { status: 502, cause });
+  }
 
-  if (!response.ok || typeof payload.id !== "string") {
-    logProviderFailure("send", response, payload);
+  if (!Array.isArray(info.accepted) || !info.accepted.includes(diploma.email)) {
+    console.error("[email] SMTP server did not accept the recipient");
     throw new DiplomaEmailError("The diploma could not be sent. Please try again.", { status: 502 });
   }
-  return payload.id;
-}
-
-export async function getDeliveryStatus(config, emailId) {
-  const response = await callResend(config, `/emails/${encodeURIComponent(emailId)}`, { method: "GET" });
-  const payload = await readResendPayload(response);
-
-  if (!response.ok) {
-    logProviderFailure("status lookup", response, payload);
-    throw new DiplomaEmailError("Delivery status is unavailable right now.", { status: 502 });
-  }
-  return typeof payload.last_event === "string" ? payload.last_event : "unknown";
 }
