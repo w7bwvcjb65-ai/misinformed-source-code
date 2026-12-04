@@ -10,7 +10,7 @@ export type DiplomaData = {
 const pageWidth = 842;
 const pageHeight = 595;
 const margin = 70;
-const logoPath = "/brand/misinformed-logo-blue.png";
+const logoPath = "/brand/misinformed-logo-full.png";
 const maxNameLength = 60;
 const participantNamePattern = /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF .'\u2019-]*$/;
 
@@ -99,7 +99,7 @@ export async function createDiplomaPdf({ name, score, date }: DiplomaData): Prom
 
   const logo = await embedLogo(pdf);
   if (logo) {
-    const logoSize = logo.scaleToFit(180, 64);
+    const logoSize = logo.scaleToFit(190, 76);
     page.drawImage(logo, { x: centerX - logoSize.width / 2, y: 452, width: logoSize.width, height: logoSize.height });
   } else {
     drawCentered(page, "MISINFORMED", bold, 20, 470, colors.navy);

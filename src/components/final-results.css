@@ -227,6 +227,10 @@
   min-width: 0;
 }
 
+.email-panel strong.email-panel-empty-title {
+  color: var(--muted);
+}
+
 .email-panel strong {
   color: var(--ink);
   font-size: 14px;

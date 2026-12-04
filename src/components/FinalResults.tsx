@@ -189,7 +189,7 @@ function EmailPanel({ email, status, error, deliveryEvent, onSend }: { email: st
       <div className="email-panel">
         <Send size={17} aria-hidden="true" />
         <div>
-          <strong>No email added.</strong>
+          <strong className="email-panel-empty-title">No email added.</strong>
           <p>You can still download your diploma as a printable document without sharing an email address.</p>
         </div>
       </div>
