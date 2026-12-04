@@ -3,12 +3,17 @@ import { ArrowRight, Check, Clock, CircleAlert, MoreHorizontal, Search, Share2, 
 import { metroImage, scenarios } from "@/data";
 import {
   checkAvailableAfterSeconds,
-  correctionReachRatio,
+  correctedReachFor,
+  correctionReachCount,
   correctionText,
   estimatedReach,
   factCheckSteps,
   finalNegativeReactions,
+  missedCorrectionReactions,
+  misinformationSpreadSeconds,
   negativeReactions,
+  networkNodeCount,
+  offlineNodeIndexes,
   peakNegativeReactions,
   simulationWindowSeconds,
   supportiveReaction,
@@ -17,12 +22,12 @@ import type { SimulationResult } from "@/simulationContent";
 import "./misinformation-simulation.css";
 
 type Phase = "feed" | "spreading" | "checking" | "reacting" | "correcting" | "supportive" | "summary";
+type NodeState = "idle" | "shared" | "corrected" | "offline";
 
 type MisinformationSimulationProps = {
   onComplete: (result: SimulationResult) => void;
 };
 
-const nodeCount = 14;
 const correctionDurationMs = 3500;
 const factCheckDurationMs = 3600;
 const reactionIntervalMs = 1400;
@@ -32,7 +37,7 @@ const correctionPhases: Phase[] = ["correcting", "supportive", "summary"];
 const factCheckStepDelayS = 0.7;
 
 function nodePosition(index: number) {
-  const angle = (index / nodeCount) * Math.PI * 2 - Math.PI / 2;
+  const angle = (index / networkNodeCount) * Math.PI * 2 - Math.PI / 2;
   const isOuterRing = index % 2 === 1;
   const radiusX = isOuterRing ? 200 : 140;
   const radiusY = isOuterRing ? 138 : 96;
@@ -42,7 +47,11 @@ function nodePosition(index: number) {
   };
 }
 
-const networkNodes = Array.from({ length: nodeCount }, (_, index) => nodePosition(index));
+const networkNodes = Array.from({ length: networkNodeCount }, (_, index) => nodePosition(index));
+const onlineNodeIndexes = Array.from({ length: networkNodeCount }, (_, index) => index).filter(
+  (index) => !offlineNodeIndexes.includes(index),
+);
+const correctionRecipientIndexes = onlineNodeIndexes.slice(0, correctionReachCount);
 
 function formatNumber(value: number): string {
   return value.toLocaleString("en-GB");
@@ -66,16 +75,15 @@ export function MisinformationSimulation({ onComplete }: MisinformationSimulatio
   const secondsUntilCheck = Math.max(0, Math.ceil(checkAvailableAfterSeconds - elapsed));
   const canCheck = phase === "spreading" && secondsUntilCheck === 0;
 
-  const reachBeforeCorrection = estimatedReach(checkedAt ?? elapsed);
-  const reachNow = phase === "feed" ? 1 : reachBeforeCorrection;
-  const correctionReached = Math.round(reachBeforeCorrection * correctionReachRatio * correctionProgress);
   const correctionStarted = correctionPhases.includes(phase);
+  const reachedBeforeCorrection = estimatedReach(checkedAt ?? elapsed);
+  const reachNow = phase === "feed" ? 1 : reachedBeforeCorrection;
+  const correctedReach = correctedReachFor(reachedBeforeCorrection);
+  const correctedCount = correctionStarted ? Math.round(correctionProgress * correctionReachCount) : 0;
+  const correctionReached = correctionStarted ? Math.round(correctedReach * correctionProgress) : 0;
   const sharedNodes = phase === "feed"
     ? 0
-    : checkedAt === null
-      ? Math.round((elapsed / simulationWindowSeconds) * nodeCount)
-      : nodeCount;
-  const correctedNodes = correctionStarted ? Math.round(correctionProgress * nodeCount) : 0;
+    : Math.min(networkNodeCount, Math.ceil((elapsed / misinformationSpreadSeconds) * networkNodeCount));
   const visibleReactionWeight = negativeReactions
     .slice(0, visibleReactions)
     .reduce((sum, reaction) => sum + reaction.weight, 0);
@@ -157,8 +165,8 @@ export function MisinformationSimulation({ onComplete }: MisinformationSimulatio
     if (checkedAt === null) return;
     onComplete({
       checkedAfterSeconds: Math.round(checkedAt),
-      reachedBeforeCorrection: reachBeforeCorrection,
-      correctionReached: Math.round(reachBeforeCorrection * correctionReachRatio),
+      reachedBeforeCorrection,
+      correctionReached: correctedReach,
       peakNegativeReactions,
       finalNegativeReactions,
     });
@@ -199,7 +207,7 @@ export function MisinformationSimulation({ onComplete }: MisinformationSimulatio
       );
     }
     if (phase === "correcting" || phase === "supportive") {
-      return <p className="sim-controls-note" aria-live="polite">The correction is spreading through the network.</p>;
+      return <p className="sim-controls-note" aria-live="polite">The correction is reaching people slowly. Some have not seen it yet.</p>;
     }
     return (
       <button className="button button--primary" onClick={finishSimulation}>
@@ -261,24 +269,37 @@ export function MisinformationSimulation({ onComplete }: MisinformationSimulatio
           <Comment initials={supportiveReaction.initials} name={supportiveReaction.name} text={supportiveReaction.text} supportive />
         )}
         {phase === "summary" && (
-          <p className="sim-summary">
-            Negative reactions fell from {peakNegativeReactions} to {finalNegativeReactions} after the correction. These are simulated estimates, and the correction did not undo every reaction.
-          </p>
+          <>
+            <p className="sim-panel-label">STILL UNAWARE</p>
+            {missedCorrectionReactions.map((reaction) => (
+              <Comment key={reaction.name} initials={reaction.initials} name={reaction.name} text={reaction.text} />
+            ))}
+            <p className="sim-summary">
+              The correction reached {formatNumber(correctionReached)} of {formatNumber(reachedBeforeCorrection)} people who saw the original post.
+              The rest were offline or never received it. These are simulated estimates.
+            </p>
+          </>
         )}
       </div>
     );
   }
 
+  function nodeState(index: number): NodeState {
+    if (correctionStarted && offlineNodeIndexes.includes(index)) return "offline";
+    const recipientRank = correctionRecipientIndexes.indexOf(index);
+    if (correctionStarted && recipientRank !== -1 && recipientRank < correctedCount) return "corrected";
+    if (index < sharedNodes) return "shared";
+    return "idle";
+  }
+
   function nodeClass(index: number): string {
-    if (index < correctedNodes) return "sim-node is-corrected";
-    if (index < sharedNodes) return "sim-node is-shared";
-    return "sim-node";
+    const state = nodeState(index);
+    return state === "idle" ? "sim-node" : `sim-node is-${state}`;
   }
 
   function linkClass(index: number): string {
-    if (index < correctedNodes) return "sim-link is-corrected";
-    if (index < sharedNodes) return "sim-link is-shared";
-    return "sim-link";
+    const state = nodeState(index);
+    return state === "idle" ? "sim-link" : `sim-link is-${state}`;
   }
 
   return (
@@ -324,7 +345,7 @@ export function MisinformationSimulation({ onComplete }: MisinformationSimulatio
           </dl>
 
           <div className="sim-network">
-            <svg viewBox="0 0 480 360" role="img" aria-label={`Simulated network with ${sharedNodes} of ${nodeCount} people reached`}>
+            <svg viewBox="0 0 480 360" role="img" aria-label={`Simulated network with ${sharedNodes} of ${networkNodeCount} people reached`}>
               {networkNodes.map((node, index) => (
                 <line key={`link-${index}`} x1={networkCenter.x} y1={networkCenter.y} x2={node.x} y2={node.y} className={linkClass(index)} />
               ))}
@@ -335,6 +356,12 @@ export function MisinformationSimulation({ onComplete }: MisinformationSimulatio
               <text x={networkCenter.x} y={networkCenter.y + 5} className="sim-core-label">You</text>
             </svg>
           </div>
+
+          <ul className="sim-legend" aria-label="Network key">
+            <li><span className="sim-key is-shared" aria-hidden="true" />Received the misinformation</li>
+            <li><span className="sim-key is-corrected" aria-hidden="true" />Received the correction</li>
+            <li><span className="sim-key is-offline" aria-hidden="true" />Offline or never received the correction</li>
+          </ul>
 
           <div className="sim-panel">{renderPanel()}</div>
         </div>
