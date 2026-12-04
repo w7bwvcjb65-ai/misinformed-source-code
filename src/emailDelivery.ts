@@ -6,34 +6,31 @@ export type SendDiplomaInput = {
   diplomaPdfBase64: string;
 };
 
-type SendDiplomaResponse = {
-  ok?: boolean;
-  error?: string;
-};
+type ApiBody = { ok?: boolean; error?: string };
+
+const sendEndpoint = "/api/send-diploma";
+const genericSendError = "We couldn't send the diploma right now. You can try again or download it without email.";
+
+async function readBody(response: Response): Promise<ApiBody | null> {
+  try {
+    return (await response.json()) as ApiBody;
+  } catch {
+    return null;
+  }
+}
 
 export async function sendDiploma(input: SendDiplomaInput): Promise<void> {
-  const baseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  if (!baseUrl || !anonKey) throw new Error("Email is not configured yet. You can still download your diploma.");
-
-  const response = await fetch(baseUrl + "/functions/v1/send-diploma", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + anonKey,
-      apikey: anonKey,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(input),
-  });
-
-  let result: SendDiplomaResponse = {};
+  let response: Response;
   try {
-    result = await response.json() as SendDiplomaResponse;
+    response = await fetch(sendEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
   } catch {
-    result = {};
+    throw new Error(genericSendError);
   }
 
-  if (!response.ok || result.ok !== true) {
-    throw new Error(result.error || "Email service is unavailable.");
-  }
+  const body = await readBody(response);
+  if (!response.ok || body?.ok !== true) throw new Error(body?.error ?? genericSendError);
 }

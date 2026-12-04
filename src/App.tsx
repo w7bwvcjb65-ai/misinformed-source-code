@@ -5,38 +5,29 @@ import {
   BadgeCheck,
   Check,
   CircleAlert,
-  Download,
   ExternalLink,
   Eye,
-  Home,
   Info,
   Link2,
   LockKeyhole,
   MoreHorizontal,
-  Send,
   Share2,
   ShieldCheck,
-  Sparkles,
   UserRound,
-  Users,
 } from "lucide-react";
 import { NetworkGraphic } from "@/components/NetworkGraphic";
 import { CookieConsent } from "@/components/CookieConsent";
-import { ImpactLab } from "@/components/ImpactLab";
-import { sendDiploma } from "@/emailDelivery";
+import { FinalResults } from "@/components/FinalResults";
+import type { Decisions, DiplomaStatus, EmailStatus } from "@/components/FinalResults";
+import { MisinformationSimulation } from "@/components/MisinformationSimulation";
 import { createDiplomaPdf, downloadDiplomaPdf, normalizeParticipantName, toBase64 } from "@/diplomaPdf";
-import { metroImage, questions, scenarios } from "@/data";
+import { sendDiploma } from "@/emailDelivery";
 import type { SendDiplomaInput } from "@/emailDelivery";
-import type { SpreadStats } from "@/gameTypes";
-import { applyLabAction, createSpreadStats } from "@/spreadSimulation";
-import type { LabAction } from "@/spreadSimulation";
-import type { CSSProperties, ReactNode } from "react";
+import { metroImage, questions, scenarios } from "@/data";
+import type { SimulationResult } from "@/simulationContent";
+import type { CSSProperties } from "react";
 
-type Stage = "welcome" | "name" | "question" | "score" | "scenario" | "consequence" | "impactLab" | "final";
-type Decision = boolean | null;
-type Decisions = { false: Decision; verified: Decision };
-type EmailStatus = "idle" | "sending" | "sent" | "error";
-type DiplomaStatus = "idle" | "generating" | "error";
+type Stage = "welcome" | "name" | "question" | "score" | "scenario" | "consequence" | "simulation" | "final";
 
 type StageBarProps = {
   stage: Stage;
@@ -53,7 +44,7 @@ function isValidEmail(value: string): boolean {
 
 function StageBar({ stage, showProgress = true }: StageBarProps) {
   if (!showProgress) return null;
-  const activeStage = stage === "name" || stage === "question" || stage === "score" ? 0 : stage === "scenario" || stage === "consequence" ? 1 : stage === "impactLab" ? 2 : 3;
+  const activeStage = stage === "name" || stage === "question" || stage === "score" ? 0 : stage === "scenario" || stage === "consequence" ? 1 : stage === "simulation" ? 2 : 3;
 
   return (
     <div className="stage-bar" aria-label="Experience progress">
@@ -97,8 +88,7 @@ function App() {
   const [initialScore, setInitialScore] = useState(0);
   const [scenarioIndex, setScenarioIndex] = useState<1 | 2>(1);
   const [decisions, setDecisions] = useState<Decisions>({ false: null, verified: null });
-  const [spreadStats, setSpreadStats] = useState<SpreadStats>(createSpreadStats(false));
-  const [impactNotice, setImpactNotice] = useState("Choose a control to see how verification and corrections change the network.");
+  const [simulationResult, setSimulationResult] = useState<SimulationResult | null>(null);
 
   const currentQuestion = questions[questionIndex];
   const currentScenario = scenarioIndex === 1 ? scenarios.false : scenarios.verified;
@@ -108,8 +98,8 @@ function App() {
   const progressCopy = useMemo(() => {
     if (stage === "question") return "A quick check-in";
     if (stage === "scenario" || stage === "consequence") return scenarioIndex === 1 ? "Scenario 01 · Unverified claim" : "Scenario 02 · Verified advice";
-    if (stage === "impactLab") return "Propagation lab · Your choices in motion";
-    return "A short digital experiment";
+    if (stage === "simulation") return "Misinformation simulation · Live network";
+    return "";
   }, [scenarioIndex, stage]);
 
   function submitName(event: FormEvent<HTMLFormElement>) {
@@ -174,19 +164,11 @@ function App() {
       setStage("scenario");
       return;
     }
-    const initialShare = decisions.false === true;
-    setSpreadStats(createSpreadStats(initialShare));
-    setImpactNotice(initialShare ? "The post has started moving. You can still verify it and limit what happens next." : "The post is currently contained. Test what verification and correction would do if it reached someone next.");
-    setStage("impactLab");
+    setStage("simulation");
   }
 
-  function runLabAction(action: LabAction) {
-    const result = applyLabAction(spreadStats, action);
-    setSpreadStats(result.stats);
-    setImpactNotice(result.notice);
-  }
-
-  function completeImpactLab() {
+  function completeSimulation(result: SimulationResult) {
+    setSimulationResult(result);
     setStage("final");
   }
 
@@ -208,26 +190,27 @@ function App() {
     if (!email || !name || emailStatus === "sending") return;
     setEmailStatus("sending");
     setEmailError("");
+
     try {
       const date = currentDateLabel();
       const pdfBytes = await createDiplomaPdf({ name, score: initialScore, date });
       const request: SendDiplomaInput = { email, name, score: initialScore, date, diplomaPdfBase64: toBase64(pdfBytes) };
       await sendDiploma(request);
-      setEmailStatus("sent");
-      setEmail("");
-      setEmailDraft("");
-      setName("");
-      setNameDraft("");
-    } catch {
+    } catch (error) {
       setEmailStatus("error");
-      setEmailError("We couldn't send the diploma right now. You can try again or download it without email.");
+      setEmailError(error instanceof Error ? error.message : "We couldn't send the diploma right now. You can try again or download it without email.");
+      return;
     }
+
+    setEmailStatus("sent");
+    setEmail("");
+    setEmailDraft("");
   }
 
   return (
     <div className="app-shell">
       <BrandHeader />
-      {stage !== "welcome" && <div className="experience-meta"><span>{progressCopy}</span><span className="meta-line" /></div>}
+      {stage !== "welcome" && progressCopy && <div className="experience-meta"><span>{progressCopy}</span><span className="meta-line" /></div>}
       <main className="main-content">
         {stage === "welcome" && <WelcomeScreen onStart={() => setStage("name")} />}
         {stage === "name" && <NameScreen value={nameDraft} onChange={(value) => { setNameDraft(value); setNameError(""); }} nameError={nameError} emailValue={emailDraft} onEmailChange={(value) => { setEmailDraft(value); setEmailError(""); }} emailError={emailError} onSubmit={submitName} />}
@@ -235,8 +218,8 @@ function App() {
         {stage === "score" && <ScoreScreen score={initialScore} onStart={() => { setScenarioIndex(1); setStage("scenario"); }} />}
         {stage === "scenario" && <ScenarioScreen scenario={currentScenario} scenarioIndex={scenarioIndex} onDecision={makeDecision} />}
         {stage === "consequence" && <ConsequenceScreen name={name} scenarioIndex={scenarioIndex} shared={currentDecision === true} onContinue={continueAfterConsequence} />}
-        {stage === "impactLab" && <ImpactLab stats={spreadStats} notice={impactNotice} onAction={runLabAction} onFinish={completeImpactLab} />}
-        {stage === "final" && <FinalScreen name={name} score={initialScore} decisions={decisions} stats={spreadStats} email={email} emailStatus={emailStatus} emailError={emailError} diplomaStatus={diplomaStatus} diplomaError={diplomaError} onDownloadDiploma={handleDownloadDiploma} onSendEmail={handleSendEmail} />}
+        {stage === "simulation" && <MisinformationSimulation onComplete={completeSimulation} />}
+        {stage === "final" && simulationResult && <FinalResults name={name} score={initialScore} decisions={decisions} simulation={simulationResult} email={email} emailStatus={emailStatus} emailError={emailError} diplomaStatus={diplomaStatus} diplomaError={diplomaError} onDownloadDiploma={handleDownloadDiploma} onSendEmail={handleSendEmail} />}
       </main>
       {stage !== "welcome" && stage !== "final" && <StageBar stage={stage} />}
       <CookieConsent />
@@ -357,41 +340,6 @@ function ConsequenceScreen({ name, scenarioIndex, shared, onContinue }: { name: 
       <button className="button button--primary" onClick={onContinue}>Continue <ArrowRight size={17} /></button>
     </section>
   );
-}
-
-function FinalScreen({ name, score, decisions, stats, email, emailStatus, emailError, diplomaStatus, diplomaError, onDownloadDiploma, onSendEmail }: { name: string; score: number; decisions: Decisions; stats: SpreadStats; email: string; emailStatus: EmailStatus; emailError: string; diplomaStatus: DiplomaStatus; diplomaError: string; onDownloadDiploma: () => void; onSendEmail: () => void }) {
-  const falseShared = decisions.false === true;
-  const verifiedShared = decisions.verified === true;
-  return (
-    <section className="final-screen screen-enter">
-      <div className="final-heading"><div className="section-kicker">END OF EXPERIMENT <span>04</span></div><h1>{name ? <>Your <em>impact,</em><br />{name}.</> : <>Your <em>impact.</em></>}</h1><p>You shaped what moved through the network. Here is the simulated footprint of your decisions.</p></div>
-      <div className="final-score"><span>STARTING POINT</span><strong>{score}<small>%</small></strong><div className="mini-score"><span style={{ width: score + "%" }} /></div></div>
-      <div className="final-stat-grid"><FinalStat icon={<Users size={16} />} label="Received the claim" value={stats.reached} /><FinalStat icon={<Share2 size={16} />} label="Shared it onward" value={stats.sharing} /><FinalStat icon={<Eye size={16} />} label="Saw the fact-check" value={stats.factCheckReach} /><FinalStat icon={<ShieldCheck size={16} />} label="Received the correction" value={stats.correctionReached} /></div>
-      <div className="decision-grid"><DecisionCard variant="false" shared={falseShared} /><DecisionCard variant="verified" shared={verifiedShared} /></div>
-      <div className="final-message"><Sparkles size={17} /><p>{falseShared ? "Your decision showed how easily misinformation can spread." : "You helped prevent misinformation from spreading further."}<br />{verifiedShared ? "You helped spread useful and reliable information." : "You missed an opportunity to share useful information."}</p></div>
-      <div className="final-learning"><div className="final-learning-label">WHAT YOU LEARNED</div><div><strong>Pause, verify, then choose.</strong><p>Sharing is not the only action that matters. Verification limits a claim's next ripple, and a correction can help useful context catch up with the original post.</p></div></div>
-      <div className="final-takeaway"><span>THE TAKEAWAY</span><strong>Think before you share.<br /><em>Verify before you believe.</em></strong></div>
-      <div className="final-actions"><button className="button button--primary button--large" onClick={onDownloadDiploma} disabled={!name || diplomaStatus === "generating"}><Download size={17} /> {diplomaStatus === "generating" ? "Preparing your PDF..." : "Download Diploma"}</button><a className="button button--secondary button--large" href="https://funnyday.es.eu.org/"><Home size={17} /> Come Back Home</a></div>
-      <EmailPanel email={email} status={emailStatus} error={emailError} onSend={onSendEmail} />
-      {diplomaError && <p className="form-error" role="alert">{diplomaError}</p>}<p className="final-note"><LockKeyhole size={13} /> Your diploma downloads as a PDF file.</p>
-      <p className="credits">Made by Iago and Ryann</p>
-    </section>
-  );
-}
-
-function EmailPanel({ email, status, error, onSend }: { email: string; status: EmailStatus; error: string; onSend: () => void }) {
-  if (status === "sent") return <div className="email-panel email-panel--success" role="status"><Check size={17} /><div><strong>Diploma request accepted.</strong><p>The email provider confirmed acceptance of your diploma. Your personal information has been cleared from this session.</p></div></div>;
-  if (!email) return <div className="email-panel"><Send size={17} /><div><strong>No email added.</strong><p>You can still download your diploma as a printable document without sharing an email address.</p></div></div>;
-  return <div className={status === "error" ? "email-panel email-panel--error" : "email-panel"}><Send size={17} /><div><strong>Send diploma by email</strong><p>Ready to send to <b>{email}</b>. It will only be used for this one delivery.</p>{error && <p className="email-panel-error" role="alert">{error}</p>}</div><button className="button button--primary" onClick={onSend} disabled={status === "sending"}>{status === "sending" ? "Sending..." : "Email my diploma"}</button></div>;
-}
-
-function FinalStat({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
-  return <div className="final-stat"><span className="final-stat-icon">{icon}</span><div><strong>{value}</strong><span>{label}</span></div><small>simulated</small></div>;
-}
-
-function DecisionCard({ variant, shared }: { variant: "false" | "verified"; shared: boolean }) {
-  const isFalse = variant === "false";
-  return <article className={"decision-card " + variant}><div className="decision-card__header"><span className="decision-card__icon">{isFalse ? <CircleAlert size={16} /> : <ShieldCheck size={16} />}</span><div><span>{isFalse ? "FALSE INFORMATION" : "VERIFIED INFORMATION"}</span><strong>{isFalse ? (shared ? "Shared" : "Didn't share") : (shared ? "Shared" : "Didn't share")}</strong></div><span className={shared ? "decision-state is-shared" : "decision-state"}>{shared ? "SPREAD" : "STOPPED"}</span></div><NetworkGraphic variant={variant} shared={shared} compact /></article>;
 }
 
 export default App;
