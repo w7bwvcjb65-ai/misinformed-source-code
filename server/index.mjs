@@ -50,30 +50,9 @@ app.use("/api", (request, response, next) => {
   next();
 });
 
-const sendWindowMs = 15 * 60 * 1000;
-const maxSendsPerWindow = 20;
-const recentSendsByClient = new Map();
-
-function allowSendAttempt(clientKey, now = Date.now()) {
-  const recent = (recentSendsByClient.get(clientKey) ?? []).filter((time) => now - time < sendWindowMs);
-  if (recent.length >= maxSendsPerWindow) {
-    recentSendsByClient.set(clientKey, recent);
-    return false;
-  }
-  recent.push(now);
-  recentSendsByClient.set(clientKey, recent);
-  if (recentSendsByClient.size > 5000) recentSendsByClient.clear();
-  return true;
-}
-
 app.post("/api/send-diploma", express.json({ limit: "3mb" }), async (request, response) => {
   if (!diplomaMailer) {
     response.status(503).json({ error: "Email is not configured yet. You can still download your diploma." });
-    return;
-  }
-
-  if (!allowSendAttempt(request.ip || "unknown")) {
-    response.status(429).json({ error: "Too many emails were requested. Please try again in a few minutes." });
     return;
   }
 
