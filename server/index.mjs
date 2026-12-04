@@ -109,7 +109,8 @@ app.use(express.static(distDir, {
 }));
 
 app.use((request, response, next) => {
-  if (request.method !== "GET" && request.method !== "HEAD") {
+  const isApiRequest = request.path.startsWith("/api/");
+  if ((request.method !== "GET" && request.method !== "HEAD") || isApiRequest) {
     next();
     return;
   }
