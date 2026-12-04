@@ -206,8 +206,6 @@ function App() {
     setEmailStatus("sent");
     setEmail("");
     setEmailDraft("");
-    setName("");
-    setNameDraft("");
   }
 
   return (

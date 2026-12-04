@@ -164,7 +164,7 @@ function EmailPanel({ email, status, error, onSend }: { email: string; status: E
         <Check size={17} aria-hidden="true" />
         <div>
           <strong>Diploma sent.</strong>
-          <p>Your mail server accepted the message. Your personal information has been cleared from this session.</p>
+          <p>Your mail server accepted the message. Your email address has been removed from this session.</p>
         </div>
       </div>
     );
