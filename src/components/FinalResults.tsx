@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Check, Download, Home, LockKeyhole, Send } from "lucide-react";
 import type { SimulationResult } from "@/simulationContent";
 import "./final-results.css";
+import { RecaptchaCheckbox } from "./RecaptchaCheckbox";
 
 export type Decision = boolean | null;
 export type Decisions = { false: Decision; verified: Decision };
@@ -19,7 +20,7 @@ type FinalResultsProps = {
   diplomaStatus: DiplomaStatus;
   diplomaError: string;
   onDownloadDiploma: () => void;
-  onSendEmail: () => void;
+  onSendEmail: (recaptchaToken: string) => void;
 };
 
 function formatNumber(value: number): string {
@@ -157,7 +158,7 @@ function ResultBar({ label, value, max, tone }: { label: string; value: number; 
   );
 }
 
-function EmailPanel({ email, status, error, onSend }: { email: string; status: EmailStatus; error: string; onSend: () => void }) {
+function EmailPanel({ email, status, error, onSend }: { email: string; status: EmailStatus; error: string; onSend: (recaptchaToken: string) => void }) {
   if (status === "sent") {
     return (
       <div className="email-panel email-panel--success" role="status">
@@ -185,12 +186,12 @@ function EmailPanel({ email, status, error, onSend }: { email: string; status: E
       <Send size={17} aria-hidden="true" />
       <div>
         <strong>Send diploma by email</strong>
-        <p>Ready to send to <b>{email}</b>. It will only be used for this one delivery.</p>
+        <p>Confirm you&apos;re not a robot and your diploma is sent to <b>{email}</b>. The address is used only for this delivery.</p>
         {error && <p className="email-panel-error" role="alert">{error}</p>}
+        {status === "sending"
+          ? <p role="status">Sending your diploma...</p>
+          : <RecaptchaCheckbox key={status} onVerify={onSend} />}
       </div>
-      <button className="button button--primary" onClick={onSend} disabled={status === "sending"}>
-        {status === "sending" ? "Sending..." : "Email my diploma"}
-      </button>
     </div>
   );
 }

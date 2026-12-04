@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,6 +68,26 @@ function allowSendAttempt(clientKey, now = Date.now()) {
   return true;
 }
 
+const recaptchaSecret = process.env.Privatekeyrecaptchat?.trim() || "";
+const maxSendsPerEmail = 5;
+const sendCountsByEmail = new Map();
+
+async function verifyRecaptchaToken(token, remoteIp) {
+  if (typeof token !== "string" || token.length === 0 || token.length > 4096) return false;
+  try {
+    const verification = await fetch("https://www.google.com/recaptcha/api/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ secret: recaptchaSecret, response: token, remoteip: remoteIp }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const result = await verification.json();
+    return result.success === true;
+  } catch {
+    return false;
+  }
+}
+
 app.post("/api/send-diploma", express.json({ limit: "3mb" }), async (request, response) => {
   if (!diplomaMailer) {
     response.status(503).json({ error: "Email is not configured yet. You can still download your diploma." });
@@ -78,14 +99,32 @@ app.post("/api/send-diploma", express.json({ limit: "3mb" }), async (request, re
     return;
   }
 
+  if (!recaptchaSecret) {
+    response.status(503).json({ error: "Verification is not configured yet. You can still download your diploma." });
+    return;
+  }
+
   const validation = validateDiplomaRequest(request.body);
   if (!validation.ok) {
     response.status(400).json({ error: validation.error });
     return;
   }
 
+  if (!(await verifyRecaptchaToken(request.body.recaptchaToken, request.ip || ""))) {
+    response.status(403).json({ error: "Please confirm the reCAPTCHA checkbox and try again." });
+    return;
+  }
+
+  const emailKey = createHash("sha256").update(validation.value.email).digest("hex");
+  const sendsForEmail = sendCountsByEmail.get(emailKey) ?? 0;
+  if (sendsForEmail >= maxSendsPerEmail) {
+    response.status(429).json({ error: `This email address has already received ${maxSendsPerEmail} diplomas.` });
+    return;
+  }
+
   try {
     await sendDiplomaEmail(diplomaMailer, validation.value);
+    sendCountsByEmail.set(emailKey, sendsForEmail + 1);
     response.json({ ok: true });
   } catch (error) {
     const publicMessage = error instanceof DiplomaEmailError ? error.publicMessage : "The diploma could not be sent. Please try again.";

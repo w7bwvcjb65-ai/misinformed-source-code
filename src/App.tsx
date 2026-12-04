@@ -170,7 +170,6 @@ function App() {
   function completeSimulation(result: SimulationResult) {
     setSimulationResult(result);
     setStage("final");
-    void handleSendEmail();
   }
 
   async function handleDownloadDiploma() {
@@ -187,15 +186,15 @@ function App() {
     }
   }
 
-  async function handleSendEmail() {
-    if (!email || !name || emailStatus === "sending") return;
+  async function handleSendEmail(recaptchaToken: string) {
+    if (!email || !name || !recaptchaToken || emailStatus === "sending") return;
     setEmailStatus("sending");
     setEmailError("");
 
     try {
       const date = currentDateLabel();
       const pdfBytes = await createDiplomaPdf({ name, score: initialScore, date });
-      const request: SendDiplomaInput = { email, name, score: initialScore, date, diplomaPdfBase64: toBase64(pdfBytes) };
+      const request: SendDiplomaInput = { email, name, score: initialScore, date, diplomaPdfBase64: toBase64(pdfBytes), recaptchaToken };
       await sendDiploma(request);
     } catch (error) {
       setEmailStatus("error");
