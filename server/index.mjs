@@ -28,6 +28,11 @@ if (!existsSync(path.join(distDir, "index.html"))) {
 }
 
 const app = express();
+
+app.use((req, res, next) => {
+  console.log(`[PETICIÓN RECIBIDA] ${req.method} ${req.url}`);
+  next();
+});
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
