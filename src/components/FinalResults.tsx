@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { CSSProperties } from "react";
 import { Check, Download, Home, LockKeyhole, Send } from "lucide-react";
 import type { SimulationResult } from "@/simulationContent";
@@ -48,6 +49,10 @@ export function FinalResults({
   const checkTiming = simulation.checkedAfterSeconds >= 20
     ? "Checked automatically at 20 seconds"
     : `Checked after ${simulation.checkedAfterSeconds} seconds`;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, []);
 
   return (
     <section className="results-screen screen-enter" aria-labelledby="results-title">
