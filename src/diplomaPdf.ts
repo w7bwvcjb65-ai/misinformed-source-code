@@ -10,7 +10,7 @@ export type DiplomaData = {
 const pageWidth = 842;
 const pageHeight = 595;
 const margin = 70;
-const logoPath = "/MIS_(2).png";
+const logoPath = "/brand/misinformed-logo-blue.png";
 const maxNameLength = 60;
 const participantNamePattern = /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF][A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF .'\u2019-]*$/;
 

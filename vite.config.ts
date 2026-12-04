@@ -14,6 +14,11 @@ export default defineConfig({
     exclude: ['lucide-react'],
   },
   server: {
-    allowedHosts: ['sb-4nj4r7dbkvvt.vercel.run', 'sb-36gaohidzzfz.vercel.run'],
+    allowedHosts: [
+      'sb-4nj4r7dbkvvt.vercel.run',
+      'sb-36gaohidzzfz.vercel.run',
+      'app.funnyday.es.eu.org',
+      'funnyday.es.eu.org',
+    ],
   },
 });
