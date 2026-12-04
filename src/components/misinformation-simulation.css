@@ -220,7 +220,7 @@
 
 .sim-comment-avatar {
   align-items: center;
-  background: var(--surface-raised);
+  background: var(--muted);
   border-radius: 50%;
   color: var(--ink);
   display: flex;

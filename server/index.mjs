@@ -15,10 +15,6 @@ const serverDir = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(serverDir, "..", "dist");
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || "0.0.0.0";
-const defaultAllowedOrigins = "https://app.funnyday.es.eu.org,https://funnyday.es.eu.org";
-const allowedOrigins = new Set(
-  (process.env.ALLOWED_ORIGINS || defaultAllowedOrigins).split(",").map((origin) => origin.trim()).filter(Boolean),
-);
 const emailConfig = readEmailConfig();
 const diplomaMailer = emailConfig ? createDiplomaMailer(emailConfig) : null;
 
@@ -28,6 +24,7 @@ if (!existsSync(path.join(distDir, "index.html"))) {
 }
 
 const app = express();
+
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
@@ -43,39 +40,19 @@ app.get("/healthz", (_request, response) => {
 });
 
 app.use("/api", (request, response, next) => {
-  const origin = request.headers.origin;
-  const sameOrigin = origin === `${request.protocol}://${request.get("host")}`;
-  if (origin && !sameOrigin && !allowedOrigins.has(origin)) {
-    response.status(403).json({ error: "Origin not allowed." });
+  response.setHeader("Access-Control-Allow-Origin", "*");
+  response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (request.method === "OPTIONS") {
+    response.status(204).end();
     return;
   }
   next();
 });
 
-const sendWindowMs = 15 * 60 * 1000;
-const maxSendsPerWindow = 20;
-const recentSendsByClient = new Map();
-
-function allowSendAttempt(clientKey, now = Date.now()) {
-  const recent = (recentSendsByClient.get(clientKey) ?? []).filter((time) => now - time < sendWindowMs);
-  if (recent.length >= maxSendsPerWindow) {
-    recentSendsByClient.set(clientKey, recent);
-    return false;
-  }
-  recent.push(now);
-  recentSendsByClient.set(clientKey, recent);
-  if (recentSendsByClient.size > 5000) recentSendsByClient.clear();
-  return true;
-}
-
 app.post("/api/send-diploma", express.json({ limit: "3mb" }), async (request, response) => {
   if (!diplomaMailer) {
     response.status(503).json({ error: "Email is not configured yet. You can still download your diploma." });
-    return;
-  }
-
-  if (!allowSendAttempt(request.ip || "unknown")) {
-    response.status(429).json({ error: "Too many emails were requested. Please try again in a few minutes." });
     return;
   }
 
