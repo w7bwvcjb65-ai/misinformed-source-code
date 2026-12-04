@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,8 +68,6 @@ function allowSendAttempt(clientKey, now = Date.now()) {
 }
 
 const recaptchaSecret = process.env.Privatekeyrecaptchat?.trim() || "";
-const maxSendsPerEmail = 5;
-const sendCountsByEmail = new Map();
 
 async function verifyRecaptchaToken(token, remoteIp) {
   if (typeof token !== "string" || token.length === 0 || token.length > 4096) return false;
@@ -115,16 +112,8 @@ app.post("/api/send-diploma", express.json({ limit: "3mb" }), async (request, re
     return;
   }
 
-  const emailKey = createHash("sha256").update(validation.value.email).digest("hex");
-  const sendsForEmail = sendCountsByEmail.get(emailKey) ?? 0;
-  if (sendsForEmail >= maxSendsPerEmail) {
-    response.status(429).json({ error: `This email address has already received ${maxSendsPerEmail} diplomas.` });
-    return;
-  }
-
   try {
     await sendDiplomaEmail(diplomaMailer, validation.value);
-    sendCountsByEmail.set(emailKey, sendsForEmail + 1);
     response.json({ ok: true });
   } catch (error) {
     const publicMessage = error instanceof DiplomaEmailError ? error.publicMessage : "The diploma could not be sent. Please try again.";
