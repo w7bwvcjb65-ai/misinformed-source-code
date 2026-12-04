@@ -1,5 +1,6 @@
 import { Check, Cookie, Settings2, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import "./cookie-consent.css";
 
 type ConsentChoice = "accepted" | "rejected" | null;
 const consentCookie = "misinformed_cookie_consent";

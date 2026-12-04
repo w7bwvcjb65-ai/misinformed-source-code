@@ -12,6 +12,7 @@ import {
   Info,
   Link2,
   LockKeyhole,
+  MoreHorizontal,
   Send,
   Share2,
   ShieldCheck,
@@ -333,7 +334,7 @@ function ScenarioScreen({ scenario, scenarioIndex, onDecision }: { scenario: Sce
       <div className="scenario-intro"><div className={isVerified ? "scenario-tag is-verified" : "scenario-tag"}>{isVerified ? <ShieldCheck size={15} /> : <CircleAlert size={15} />} SCENARIO 0{scenarioIndex}</div><h1>{isVerified ? <>Useful information<br /><em>needs a signal too.</em></> : <>Not everything<br /><em>deserves a share.</em></>}</h1><p>{isVerified ? "Reliable information can be worth passing on. Check it, then decide." : "A believable post is waiting in your feed. Pause before you pass it on."}</p></div>
       <div className="phone-stage"><div className="phone-glow" /><div className="phone">
         <div className="phone-notch" /><div className="phone-header"><span className="phone-brand">the feed</span><span className="phone-live"><span />LIVE</span></div>
-        <div className="phone-body"><div className="post-meta"><span className={isVerified ? "avatar is-verified" : "avatar"}>{scenario.accountInitials}</span><div><strong>{scenario.account}</strong><span>Today · For you</span></div><span className="post-menu">•••</span></div>
+        <div className="phone-body"><div className="post-meta"><span className={isVerified ? "avatar is-verified" : "avatar"}>{scenario.accountInitials}</span><div><strong>{scenario.account}</strong><span>Today · For you</span></div><span className="post-menu" aria-hidden="true"><MoreHorizontal size={18} /></span></div>
           {isVerified ? <div className="verified-strip"><BadgeCheck size={14} /> Source included</div> : <div className="post-photo"><img src={metroImage} alt="Passengers in a modern urban metro station" /><span>Northbridge / Local</span></div>}
           <h2>{scenario.headline}</h2><p className="post-description">{scenario.description}</p>
           {scenario.source && <a className="source-link" href="https://faq.whatsapp.com/" target="_blank" rel="noreferrer"><Link2 size={13} /><span><small>Source</small>{scenario.source}</span><ExternalLink size={14} /></a>}
