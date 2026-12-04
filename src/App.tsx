@@ -103,7 +103,7 @@ function App() {
     if (stage === "question") return "A quick check-in";
     if (stage === "scenario" || stage === "consequence") return scenarioIndex === 1 ? "Scenario 01 · Unverified claim" : "Scenario 02 · Verified advice";
     if (stage === "simulation") return "Misinformation simulation · Live network";
-    return "A short digital experiment";
+    return "";
   }, [scenarioIndex, stage]);
 
   function submitName(event: FormEvent<HTMLFormElement>) {
@@ -233,7 +233,7 @@ function App() {
   return (
     <div className="app-shell">
       <BrandHeader />
-      {stage !== "welcome" && <div className="experience-meta"><span>{progressCopy}</span><span className="meta-line" /></div>}
+      {stage !== "welcome" && progressCopy && <div className="experience-meta"><span>{progressCopy}</span><span className="meta-line" /></div>}
       <main className="main-content">
         {stage === "welcome" && <WelcomeScreen onStart={() => setStage("name")} />}
         {stage === "name" && <NameScreen value={nameDraft} onChange={(value) => { setNameDraft(value); setNameError(""); }} nameError={nameError} emailValue={emailDraft} onEmailChange={(value) => { setEmailDraft(value); setEmailError(""); }} emailError={emailError} onSubmit={submitName} />}

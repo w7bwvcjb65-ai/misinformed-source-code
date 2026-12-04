@@ -251,7 +251,7 @@
 }
 
 .sim-correction .sim-panel-text {
-  color: var(--ink);
+  color: var(--muted);
 }
 
 .sim-summary {
