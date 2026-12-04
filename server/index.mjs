@@ -15,10 +15,6 @@ const serverDir = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(serverDir, "..", "dist");
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || "0.0.0.0";
-const defaultAllowedOrigins = "https://app.funnyday.es.eu.org,https://funnyday.es.eu.org";
-const allowedOrigins = new Set(
-  (process.env.ALLOWED_ORIGINS || defaultAllowedOrigins).split(",").map((origin) => origin.trim()).filter(Boolean),
-);
 const emailConfig = readEmailConfig();
 const diplomaMailer = emailConfig ? createDiplomaMailer(emailConfig) : null;
 
@@ -48,10 +44,11 @@ app.get("/healthz", (_request, response) => {
 });
 
 app.use("/api", (request, response, next) => {
-  const origin = request.headers.origin;
-  const sameOrigin = origin === `${request.protocol}://${request.get("host")}`;
-  if (origin && !sameOrigin && !allowedOrigins.has(origin)) {
-    response.status(403).json({ error: "Origin not allowed." });
+  response.setHeader("Access-Control-Allow-Origin", "*");
+  response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (request.method === "OPTIONS") {
+    response.status(204).end();
     return;
   }
   next();
