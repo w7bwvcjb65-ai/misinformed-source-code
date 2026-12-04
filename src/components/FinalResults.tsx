@@ -3,7 +3,6 @@ import type { CSSProperties } from "react";
 import { Check, Download, Home, LockKeyhole, Send } from "lucide-react";
 import type { SimulationResult } from "@/simulationContent";
 import "./final-results.css";
-import { RecaptchaCheckbox } from "./RecaptchaCheckbox";
 
 export type Decision = boolean | null;
 export type Decisions = { false: Decision; verified: Decision };
@@ -21,7 +20,7 @@ type FinalResultsProps = {
   diplomaStatus: DiplomaStatus;
   diplomaError: string;
   onDownloadDiploma: () => void;
-  onSendEmail: (recaptchaToken: string) => void;
+  onSendEmail: () => void;
 };
 
 function formatNumber(value: number): string {
@@ -163,7 +162,7 @@ function ResultBar({ label, value, max, tone }: { label: string; value: number; 
   );
 }
 
-function EmailPanel({ email, status, error, onSend }: { email: string; status: EmailStatus; error: string; onSend: (recaptchaToken: string) => void }) {
+function EmailPanel({ email, status, error, onSend }: { email: string; status: EmailStatus; error: string; onSend: () => void }) {
   if (status === "sent") {
     return (
       <div className="email-panel email-panel--success" role="status">
@@ -193,12 +192,12 @@ function EmailPanel({ email, status, error, onSend }: { email: string; status: E
       </span>
       <div>
         <strong className="email-panel-title">Send diploma by email</strong>
-        <p>Confirm you&apos;re not a robot, and your diploma will be sent to <b className="email-panel-address">{email}</b>. The address is used only for this delivery.</p>
+        <p>Your diploma will be sent to <b className="email-panel-address">{email}</b>. The address is used only for this delivery.</p>
         {error && <p className="email-panel-error" role="alert">{error}</p>}
         <div className="email-panel-verify">
-          {status === "sending"
-            ? <p role="status">Sending your diploma...</p>
-            : <RecaptchaCheckbox key={status} onVerify={onSend} />}
+          <button className="button button--primary" type="button" onClick={onSend} disabled={status === "sending"}>
+            <Send size={17} aria-hidden="true" /> {status === "sending" ? "Sending your diploma..." : "Send diploma"}
+          </button>
         </div>
       </div>
     </div>

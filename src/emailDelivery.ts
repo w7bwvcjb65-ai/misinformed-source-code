@@ -4,7 +4,6 @@ export type SendDiplomaInput = {
   score: number;
   date: string;
   diplomaPdfBase64: string;
-  recaptchaToken: string;
 };
 
 type ApiBody = { ok?: boolean; error?: string };
