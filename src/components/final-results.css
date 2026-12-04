@@ -200,6 +200,69 @@
   justify-content: center;
 }
 
+.email-panel {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 auto;
+  max-width: 640px;
+  padding: 16px 18px;
+  width: 100%;
+}
+
+.email-panel > svg {
+  color: var(--blue);
+  flex-shrink: 0;
+}
+
+.email-panel > div {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.email-panel strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.email-panel p {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.email-panel b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.email-panel > .button {
+  flex-shrink: 0;
+}
+
+.email-panel--success {
+  border-color: var(--blue);
+}
+
+.email-panel--success > svg {
+  color: var(--blue);
+}
+
+.email-panel--error {
+  border-color: var(--red);
+}
+
+.email-panel-error {
+  color: var(--red);
+}
+
 @media (max-width: 720px) {
   .results-grid {
     grid-template-columns: minmax(0, 1fr);
