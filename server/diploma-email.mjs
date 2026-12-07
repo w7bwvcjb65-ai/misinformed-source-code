@@ -129,7 +129,7 @@ body { background: #eef1fb; color: #07102c; font-family: Arial, Helvetica, sans-
 <div class="name">${escapeHtml(name)}</div>
 <div class="copy">Starting awareness score: <strong>${score}%</strong><br />Completed on ${escapeHtml(date)}</div>
 <div class="attachment">Attachment: MISINFORMED diploma (PDF)</div>
-<div class="footer">Think before you share. Verify before you believe.<br />Made by Iago and Ryann</div>
+<div class="footer">CHECK WHAT YOU SHARE, BEFORE IT'S TOO LATE<br />Made by Iago and Ryann</div>
 </div>
 </body>
 </html>`;
