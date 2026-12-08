@@ -59,7 +59,7 @@ export const questions: Question[] = [
   },
 ];
 
-export const metroImage = "https://images.pexels.com/photos/39218681/pexels-photo-39218681.jpeg?auto=compress&cs=tinysrgb&h=650&w=940";
+export const metroImage = "https://funnyday.es.eu.org/wp-content/uploads/2026/12/IMG_5870-scaled.jpeg";
 
 export const scenarios = {
   false: {
